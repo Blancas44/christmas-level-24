@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#090b18"><title>Christmas Level 24</title>
+<style>
+:root{--bg:#090b18;--cyan:#54d7ff;--pink:#ee78ff;--text:#f4f6ff;--muted:#aab2ce}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#1c2450 0,#090b18 58%);color:var(--text);font-family:system-ui,Segoe UI,sans-serif;min-height:100vh}
+main{max-width:780px;margin:auto;padding:24px 16px 60px}.brand{text-align:center;margin:24px 0}.brand small{letter-spacing:.3em;color:var(--cyan);font-weight:800}.brand h1{font-size:clamp(2rem,8vw,4rem);line-height:1;margin:10px 0;background:linear-gradient(90deg,var(--cyan),#fff,var(--pink));color:transparent;background-clip:text}.brand p{color:var(--muted)}
+.card{margin-top:18px;background:linear-gradient(145deg,#171d35,#101426);border:1px solid #313b60;border-radius:20px;padding:22px;box-shadow:0 18px 55px #0005}.tag{font-size:.72rem;letter-spacing:.16em;color:var(--cyan);font-weight:800}.card h2{font-size:1.7rem;margin:8px 0}.card p{color:#d8def5;line-height:1.55}
+label{display:block;color:#cbd3ed;margin:14px 0 6px;font-size:.9rem}select,input{width:100%;padding:13px;border:1px solid #465276;border-radius:10px;background:#090e20;color:white;font-size:1rem}button{margin-top:16px;padding:12px 18px;border:0;border-radius:10px;background:linear-gradient(90deg,#176b91,#743d91);color:white;font-weight:800;cursor:pointer}.secondary{background:#303954}.error{color:#ffb1b1;min-height:1.4em}.reward{margin-top:18px;padding:16px;border-radius:14px;background:#090e20;border:1px dashed #65739d}.hidden{display:none}.note{color:var(--muted);font-size:.8rem;text-align:center;margin-top:22px}
+</style></head><body><main>
+<header class="brand"><small>MULTIPLAYER CHRISTMAS EVENT</small><h1>CHRISTMAS<br>LEVEL 24</h1><p>24 niveles · 2 jugadores · 48 recompensas privadas</p></header>
+<section class="card" id="login">
+ <div class="tag">PLAYER AUTHENTICATION</div><h2>Inicia sesión para continuar</h2>
+ <p>Elige tu perfil e introduce tu contraseña personal. Cada jugador solo puede abrir sus propios regalos.</p>
+ <form id="loginForm">
+  <label for="player">Jugador</label><select id="player"><option value="rita">🔷 Rita · Blue Team</option><option value="andrew">💜 Andrew · Purple Team</option></select>
+  <label for="password">Contraseña</label><input id="password" type="password" autocomplete="current-password" required maxlength="200" placeholder="Tu contraseña">
+  <button type="submit">ENTRAR AL EVENTO</button><p class="error" id="loginError" role="alert"></p>
+ </form>
+</section>
+<section class="card hidden" id="gift" aria-live="polite"></section>
+<p class="note">Christmas Level 24 · Acceso individual · ¡Felices fiestas!</p></main>
+<script>
+const params = new URLSearchParams(location.search);
+const token = params.get("gift");
+const loginBox = document.getElementById("login");
+const giftBox = document.getElementById("gift");
+const loginError = document.getElementById("loginError");
+let currentPlayer = null;
+
+async function loadGift() {
+  if (!token) {
+    giftBox.classList.remove("hidden");
+    giftBox.innerHTML = '<div class="tag">EVENTO NAVIDEÑO</div><h2>Escanea tu tarjeta</h2><p>Cada QR personal abre uno de tus 24 niveles. ¡Que comience la partida!</p>';
+    return;
+  }
+  const response = await fetch("/api/gift?token=" + encodeURIComponent(token), {credentials:"same-origin"});
+  if (response.status === 401) return;
+  const result = await response.json();
+  loginBox.classList.add("hidden");
+  giftBox.classList.remove("hidden");
+  if (!response.ok) {
+    giftBox.innerHTML = '<div class="tag">ACCESO NO DISPONIBLE</div><h2>🔒 No se pudo abrir</h2><p>' + escapeHtml(result.error || "Error") + '</p><button class="secondary" id="back">Cambiar de jugador</button>';
+    document.getElementById("back").onclick = logout;
+    return;
+  }
+  currentPlayer = result.playerId;
+  giftBox.innerHTML = '<div class="tag">' + escapeHtml(result.player) + ' · NIVEL ' + String(result.day).padStart(2,"0") + ' · ' + escapeHtml(result.type) + '</div><h2>' + escapeHtml(result.title) + '</h2><p>' + escapeHtml(result.message) + '</p><div class="reward"><strong>🎁 RECOMPENSA DESBLOQUEADA</strong><p>¡Misión desbloqueada! Sigue las instrucciones de tu tarjeta o del organizador para reclamar tu sorpresa.</p></div><button class="secondary" id="logout">CERRAR SESIÓN</button>';
+  document.getElementById("logout").onclick = logout;
+}
+function escapeHtml(value) {
+ return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+document.getElementById("loginForm").addEventListener("submit", async e => {
+ e.preventDefault(); loginError.textContent = "";
+ const player = document.getElementById("player").value;
+ const password = document.getElementById("password").value;
+ const response = await fetch("/api/login", {method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({player,password})});
+ const result = await response.json();
+ if (!response.ok) { loginError.textContent = result.error || "No se pudo iniciar sesión"; return; }
+ document.getElementById("password").value = "";
+ await loadGift();
+});
+async function logout() {
+ await fetch("/api/logout", {method:"POST",credentials:"same-origin"});
+ currentPlayer = null; giftBox.classList.add("hidden"); loginBox.classList.remove("hidden");
+}
+loadGift().catch(() => { loginError.textContent = "No se pudo conectar. Intenta de nuevo."; });
+</script></body></html>
