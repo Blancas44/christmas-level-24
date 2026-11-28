@@ -83,9 +83,44 @@ async function loadGift() {
 
   document.getElementById("logout").onclick = logout;
 }
+document.getElementById("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  loginError.textContent = "";
+
+  const player = document.getElementById("player").value;
+  const password = document.getElementById("password").value;
+
+  try {
+    const response = await fetch("/api/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "same-origin",
+      body: JSON.stringify({ player, password })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok) {
+      loginError.textContent = result.error || "No se pudo iniciar sesión";
+      return;
+    }
+
+    currentPlayer = result.player;
+    document.getElementById("password").value = "";
+    await loadGift();
+
+  } catch (error) {
+    loginError.textContent = "Error de conexión. Intenta nuevamente.";
+  }
+});
+ 
 async function logout() {
  await fetch("/api/logout", {method:"POST",credentials:"same-origin"});
  currentPlayer = null; giftBox.classList.add("hidden"); loginBox.classList.remove("hidden");
 }
-loadGift().catch(() => { loginError.textContent = "No se pudo conectar. Intenta de nuevo."; });
+if (token) {
+  loadGift().catch(() => {
+    loginError.textContent = "No se pudo conectar. Intenta de nuevo.";
+  });
+}
 </script></body></html>
