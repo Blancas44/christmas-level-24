@@ -30,37 +30,59 @@ let currentPlayer = null;
 
 async function loadGift() {
   if (!token) {
+    loginBox.classList.add("hidden");
     giftBox.classList.remove("hidden");
-    giftBox.innerHTML = '<div class="tag">EVENTO NAVIDEÑO</div><h2>Escanea tu tarjeta</h2><p>Cada QR personal abre uno de tus 24 niveles. ¡Que comience la partida!</p>';
+    giftBox.innerHTML = `
+      <div class="tag">EVENTO NAVIDEÑO</div>
+      <h2>¡Bienvenido, ${escapeHtml(currentPlayer || "jugador")}!</h2>
+      <p>Tu sesión está iniciada correctamente.</p>
+      <p>Escanea uno de tus 24 códigos QR para desbloquear tu recompensa.</p>
+      <button class="secondary" id="logout">CERRAR SESIÓN</button>
+    `;
+    document.getElementById("logout").onclick = logout;
     return;
   }
-  const response = await fetch("/api/gift?token=" + encodeURIComponent(token), {credentials:"same-origin"});
-  if (response.status === 401) return;
+
+  const response = await fetch(
+    "/api/gift?token=" + encodeURIComponent(token),
+    { credentials: "same-origin" }
+  );
+
+  if (response.status === 401) {
+    loginBox.classList.remove("hidden");
+    giftBox.classList.add("hidden");
+    return;
+  }
+
   const result = await response.json();
   loginBox.classList.add("hidden");
   giftBox.classList.remove("hidden");
+
   if (!response.ok) {
-    giftBox.innerHTML = '<div class="tag">ACCESO NO DISPONIBLE</div><h2>🔒 No se pudo abrir</h2><p>' + escapeHtml(result.error || "Error") + '</p><button class="secondary" id="back">Cambiar de jugador</button>';
+    giftBox.innerHTML = `
+      <h2>🔒 No se pudo abrir</h2>
+      <p>${escapeHtml(result.error || "Error")}</p>
+      <button class="secondary" id="back">Cambiar de jugador</button>
+    `;
     document.getElementById("back").onclick = logout;
     return;
   }
+
   currentPlayer = result.playerId;
-  giftBox.innerHTML = '<div class="tag">' + escapeHtml(result.player) + ' · NIVEL ' + String(result.day).padStart(2,"0") + ' · ' + escapeHtml(result.type) + '</div><h2>' + escapeHtml(result.title) + '</h2><p>' + escapeHtml(result.message) + '</p><div class="reward"><strong>🎁 RECOMPENSA DESBLOQUEADA</strong><p>¡Misión desbloqueada! Sigue las instrucciones de tu tarjeta o del organizador para reclamar tu sorpresa.</p></div><button class="secondary" id="logout">CERRAR SESIÓN</button>';
+
+  giftBox.innerHTML = `
+    <div class="tag">${escapeHtml(result.player)} · NIVEL ${String(result.day).padStart(2,"0")} · ${escapeHtml(result.type)}</div>
+    <h2>${escapeHtml(result.title)}</h2>
+    <p>${escapeHtml(result.message)}</p>
+    <div class="reward">
+      <strong>🎁 RECOMPENSA DESBLOQUEADA</strong>
+      <p>¡Misión desbloqueada! Sigue las instrucciones de tu tarjeta o del organizador para reclamar tu sorpresa.</p>
+    </div>
+    <button class="secondary" id="logout">CERRAR SESIÓN</button>
+  `;
+
   document.getElementById("logout").onclick = logout;
 }
-function escapeHtml(value) {
- return String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-}
-document.getElementById("loginForm").addEventListener("submit", async e => {
- e.preventDefault(); loginError.textContent = "";
- const player = document.getElementById("player").value;
- const password = document.getElementById("password").value;
- const response = await fetch("/api/login", {method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({player,password})});
- const result = await response.json();
- if (!response.ok) { loginError.textContent = result.error || "No se pudo iniciar sesión"; return; }
- document.getElementById("password").value = "";
- await loadGift();
-});
 async function logout() {
  await fetch("/api/logout", {method:"POST",credentials:"same-origin"});
  currentPlayer = null; giftBox.classList.add("hidden"); loginBox.classList.remove("hidden");
